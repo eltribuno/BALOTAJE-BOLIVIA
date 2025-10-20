@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="es-AR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Balotaje Bolivia 2025 – Panel en Vivo</title>
+  <style>
+    :root{
+      --red: rgba(218,41,28,.8);
+      --blue: rgba(0,50,160,.8);
+      --bg:#0f1216; --card:#171b22; --muted:#9aa3b2; --text:#eaf0ff; --soft:#222734; --ok:#16a34a;
+    }
+    html,body{margin:0;background:var(--bg);color:var(--text);font-family:Inter,ui-sans-serif,system-ui,-apple-system,Segoe UI,Roboto,"Helvetica Neue",Arial,"Noto Sans","Apple Color Emoji","Segoe UI Emoji";}
+    .wrap{max-width:1080px;margin:24px auto;padding:0 16px}
+    .title{font-weight:800;letter-spacing:.3px;font-size:clamp(28px,5vw,44px);margin:8px 0 16px}
+    .meta-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:18px 0 26px}
+    .meta{background:var(--card);border-radius:16px;padding:14px 16px;border:1px solid #2a3140}
+    .meta h4{margin:0 0 6px;font-size:14px;color:var(--muted);font-weight:600}
+    .meta p{margin:0;font-weight:800;font-size:22px}
+    .card-balotaje-mobile{background:var(--card);border:1px solid #2a3140;border-radius:20px;padding:16px;box-shadow:0 8px 24px rgba(0,0,0,.25)}
+    .card-balotaje-mobile-candidates-info{display:flex;justify-content:space-between;gap:12px;margin-bottom:12px}
+    .card-balotaje-mobile-candidate-info p{margin:0;line-height:1.15}
+    .card-balotaje-mobile-candidate-name{font-weight:800;font-size:clamp(18px,3.6vw,22px)}
+    .card-balotaje-mobile-candidate-party{color:var(--muted);font-weight:700}
+    .card-balotaje-mobile-candidates-bar{position:relative;display:flex;width:100%;height:72px;background:var(--soft);border-radius:14px;overflow:hidden}
+    .card-balotaje-mobile-candidate-bar{position:relative;display:flex;align-items:center;height:100%;transition:width .8s ease}
+    .card-balotaje-mobile-candidate-bar-img{height:88%;aspect-ratio:1/1;border-radius:12px;border:2px solid rgba(255,255,255,.35);background:#fff;margin-left:10px}
+    .card-balotaje-mobile-candidates-votes{display:flex;justify-content:space-between;gap:12px;margin-top:12px}
+    .card-balotaje-mobile-candidate-votes p{margin:0}
+    .card-balotaje-mobile-candidate-votes-percentage{font-weight:900;font-size:clamp(22px,4.5vw,28px)}
+    .card-balotaje-mobile-candidate-votes-number{color:var(--muted);font-weight:700}
+    .footer{display:flex;align-items:center;gap:12px;color:var(--muted);margin-top:14px;font-size:14px}
+    .dot{width:8px;height:8px;border-radius:999px;background:var(--ok);box-shadow:0 0 0 6px rgba(22,163,74,.12)}
+    @media (max-width:560px){ .meta-grid{grid-template-columns:1fr;} .card-balotaje-mobile-candidates-bar{height:66px} }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1 class="title">Balotaje Bolivia 2025</h1>
+    <div class="meta-grid">
+      <div class="meta"><h4>Mesas escrutadas</h4><p id="mesas">—</p></div>
+      <div class="meta"><h4>Votos en blanco</h4><p id="blancos">—</p></div>
+      <div class="meta"><h4>Votos nulos</h4><p id="nulos">—</p></div>
+    </div>
+
+    <div class="card-balotaje-mobile">
+      <div class="card-balotaje-mobile-candidates-info">
+        <div class="card-balotaje-mobile-candidate-info first">
+          <p class="card-balotaje-mobile-candidate-name" id="nameA">—</p>
+          <p class="card-balotaje-mobile-candidate-party" id="partyA">—</p>
+        </div>
+        <div class="card-balotaje-mobile-candidate-info second">
+          <p class="card-balotaje-mobile-candidate-name" id="nameB">—</p>
+          <p class="card-balotaje-mobile-candidate-party" id="partyB">—</p>
+        </div>
+      </div>
+
+      <div class="card-balotaje-mobile-candidates-bar">
+        <div class="card-balotaje-mobile-candidate-bar first" id="barA" style="width:0%; background-color:var(--red)">
+          <img alt="img-candidate" class="card-balotaje-mobile-candidate-bar-img" id="imgA" src=""/>
+        </div>
+        <div class="card-balotaje-mobile-candidate-bar second" id="barB" style="width:0%; background-color:var(--blue)">
+          <img alt="img-candidate" class="card-balotaje-mobile-candidate-bar-img" id="imgB" src=""/>
+        </div>
+      </div>
+
+      <div class="card-balotaje-mobile-candidates-votes">
+        <div class="card-balotaje-mobile-candidate-votes first">
+          <p class="card-balotaje-mobile-candidate-votes-percentage" id="pctA">—</p>
+          <p class="card-balotaje-mobile-candidate-votes-number" id="votosA">—</p>
+        </div>
+        <div class="card-balotaje-mobile-candidate-votes second">
+          <p class="card-balotaje-mobile-candidate-votes-percentage" id="pctB">—</p>
+          <p class="card-balotaje-mobile-candidate-votes-number" id="votosB">—</p>
+        </div>
+      </div>
+
+      <div class="footer"><span class="dot" id="liveDot"></span> <span id="lastUpdate">Actualizando…</span></div>
+    </div>
+  </div>
+
+  <script>
+    // El front consulta a nuestro proxy local, sin CORS.
+    const ENDPOINT = "/api/resultados/presidente";
+    const REFRESH_MS = 60_000; // minuto a minuto
+    const $ = (id)=>document.getElementById(id);
+    const nf = new Intl.NumberFormat('es-AR');
+    const pf = new Intl.NumberFormat('es-AR',{minimumFractionDigits:2,maximumFractionDigits:2});
+
+    // Adaptador flexible para el esquema del OEP (por si cambian claves menores)
+    function adaptOEP(raw){
+      try{
+        if(raw && raw.candidates && Array.isArray(raw.candidates)) return raw;
+        const out = {updated_at: new Date().toISOString(), mesas: 0, blancos: 0, nulos: 0, candidates: []};
+        const toNum = v=>{ if(v==null) return null; const n = Number(String(v).replace(',', '.')); return isNaN(n)? null : n; };
+        const flat=[]; (function walk(x){ if(!x) return; if(Array.isArray(x)){ x.forEach(walk);} else if(typeof x==='object'){ flat.push(x); Object.values(x).forEach(walk);} })(raw);
+        const has=(o,re)=> Object.keys(o||{}).some(k=> re.test(k));
+        const get=(o,keys)=>{ for(const k of keys){ const n=toNum(o?.[k]); if(n!=null) return n; } return null; };
+        const resume = flat.find(o=> has(o,/mesa|escrutad/i)) || {};
+        out.mesas   = get(resume,['mesas_escrutadas','porcentaje_mesas_escrutadas','mesas','escrutadas']) ?? 0;
+        out.blancos = get(resume,['porcentaje_blancos','blancos_porcentaje','blancos']) ?? 0;
+        out.nulos   = get(resume,['porcentaje_nulos','nulos_porcentaje','nulos']) ?? 0;
+        out.updated_at = resume.fecha_actualizacion || resume.updated_at || raw.updated_at || out.updated_at;
+        const arrays=[]; (function collect(x){ if(Array.isArray(x)){ arrays.push(x); x.forEach(collect);} else if(x && typeof x==='object'){ Object.values(x).forEach(collect);} })(raw);
+        const looks=o=> /(organizacion|sigla|partido|candidato|binomio|porcentaje|voto)/.test(Object.keys(o||{}).join(' ').toLowerCase());
+        const best = arrays.find(a=> a.length && looks(a[0])) || [];
+        const mapped = best.map(o=>{
+          const name = o.candidato || o.binomio || o.nombre || o.organizacion_politica || o.organizacion || o.sigla || '—';
+          const party= o.sigla || o.partido || o.organizacion_politica || '';
+          const pct  = get(o,['porcentaje','porcentaje_validos','pct','porcentaje_total']) || 0;
+          const votos= get(o,['votos','sumatoria_votos','total_votos','conteo']) || 0;
+          return { name:String(name), party:String(party), percentage:pct, votes:votos };
+        }).filter(x=> x.name!=='—');
+        mapped.sort((a,b)=> (b.percentage||0)-(a.percentage||0));
+        out.candidates = mapped.slice(0,2);
+        return out;
+      }catch(e){ return raw; }
+    }
+
+    function clamp(x,min=0,max=100){return Math.max(min,Math.min(max,x));}
+    function setWidth(el,p){ el.style.width = clamp(p) + '%'; }
+
+    async function getData(){
+      const res = await fetch(ENDPOINT + "?t=" + Date.now(), { cache: 'no-store' });
+      if(!res.ok) throw new Error("HTTP "+res.status);
+      const raw = await res.json();
+      return adaptOEP(raw);
+    }
+
+    function render(data){
+      const [A,B] = data.candidates || [{},{ }];
+      $("mesas").textContent   = data.mesas!=null ? pf.format(data.mesas)+"%" : "—";
+      $("blancos").textContent = data.blancos!=null ? pf.format(data.blancos)+"%" : "—";
+      $("nulos").textContent   = data.nulos!=null ? pf.format(data.nulos)+"%" : "—";
+      $("nameA").textContent = A.name || "—"; $("partyA").textContent = A.party || "";
+      $("nameB").textContent = B.name || "—"; $("partyB").textContent = B.party || "";
+      $("pctA").textContent = (A.percentage!=null? pf.format(A.percentage) : "—") + (A.percentage!=null? "%" : "");
+      $("pctB").textContent = (B.percentage!=null? pf.format(B.percentage) : "—") + (B.percentage!=null? "%" : "");
+      $("votosA").textContent = A.votes!=null ? nf.format(A.votes) + " votos" : "—";
+      $("votosB").textContent = B.votes!=null ? nf.format(B.votes) + " votos" : "—";
+      setWidth($("barA"), A.percentage||0);
+      setWidth($("barB"), B.percentage||0);
+      const d = data.updated_at ? new Date(data.updated_at) : new Date();
+      $("lastUpdate").textContent = "Última actualización: " + d.toLocaleString('es-AR',{hour12:false});
+      $("liveDot").style.background = "#16a34a";
+    }
+
+    async function tick(){
+      try{ render(await getData()); }
+      catch(e){ $("lastUpdate").textContent = "Error al actualizar. Reintentando…"; $("liveDot").style.background = "#f43f5e"; }
+    }
+    tick();
+    setInterval(tick, REFRESH_MS);
+  </script>
+</body>
+</html>
